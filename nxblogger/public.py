@@ -5,7 +5,11 @@ from email.utils import format_datetime
 from flask import (Blueprint, Response, abort, current_app, redirect, render_template,
                    request, send_from_directory, url_for)
 
+import re
+
+from . import whatsnew
 from .auth import is_logged_in
+from .config import BASE_DIR
 from .content import get_post_tags, parse_dt, slugify, tz
 from .db import get_db, get_setting
 
@@ -108,6 +112,25 @@ def feed():
 def healthz():
     get_db().execute("SELECT 1").fetchone()
     return {"status": "ok"}
+
+
+@bp.route("/api/whatsnew")
+def api_whatsnew():
+    """Version label and the newest notes for the What's new window (from doc/whats_new.md)."""
+    data = whatsnew.whats_new(limit=10)
+    data["app_version"] = current_app.config.get("APP_VERSION", "")
+    return data
+
+
+_DOC_FILE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.pdf$")
+
+
+@bp.route("/doc/<filename>")
+def doc_file(filename):
+    """PDF documents of the doc folder (the user guide), linked from About."""
+    if not _DOC_FILE.match(filename):
+        abort(404)
+    return send_from_directory(BASE_DIR / "doc", filename, mimetype="application/pdf", max_age=86400)
 
 
 @bp.route("/uploads/<path:filename>")

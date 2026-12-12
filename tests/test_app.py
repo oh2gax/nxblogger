@@ -244,3 +244,54 @@ def test_web_import_page(admin, tmp_path):
     body = resp.get_data(as_text=True)
     assert "Import report" in body
     assert "still point to the old site" in body  # no zip given, images remain remote
+
+
+# --- What's new / About --------------------------------------------------------------
+
+def test_whatsnew_parse():
+    from nxblogger.whatsnew import parse
+    text = """# Title
+
+## v.01112026 — Older
+
+- **Old thing** — text
+
+## v.12122026 — Newer one
+
+- **Lead** — first line
+  continues here
+- plain bullet without lead
+
+## v.05122026 — Empty version, no bullets
+"""
+    entries = parse(text)
+    assert [e["version"] for e in entries] == ["v.12122026", "v.01112026"]
+    assert entries[0]["date"] == "2026-12-12" and entries[0]["headline"] == "Newer one"
+    assert entries[0]["items"][0] == {"lead": "Lead", "text": "first line continues here"}
+    assert entries[0]["items"][1] == {"lead": "", "text": "plain bullet without lead"}
+
+
+def test_api_whatsnew(client):
+    data = client.get("/api/whatsnew").get_json()
+    assert data["version"].startswith("v.") and data["entries"]
+    assert data["app_version"]
+    first = data["entries"][0]
+    assert first["items"] and "lead" in first["items"][0]
+
+
+def test_about_link_and_version_badge(app, admin):
+    page = app.test_client().get("/").get_data(as_text=True)      # a visitor, not logged in
+    assert 'data-info-open="about"' in page and 'id="aboutTemplate"' in page
+    assert "GNU General Public License v3.0" in page
+    assert 'id="versionBadge"' not in page          # the badge is in the Maintenance bar only
+    dash = admin.get("/admin/").get_data(as_text=True)
+    assert 'id="versionBadge"' in dash and 'data-info-open="whatsnew"' in dash
+
+
+def test_doc_pdf_served_only_pdfs(client):
+    resp = client.get("/doc/NXBlogger-Guide.pdf")
+    assert resp.status_code == 200 and resp.mimetype == "application/pdf"
+    resp.close()
+    assert client.get("/doc/whats_new.md").status_code == 404
+    assert client.get("/doc/..%2Fconfig.pdf").status_code == 404
+    assert client.get("/doc/missing.pdf").status_code == 404

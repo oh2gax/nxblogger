@@ -2,7 +2,21 @@
 
 All notable changes to NXBlogger are recorded here, one entry per day (DD-MM-YYYY).
 
-## 12-12-2026
+## 12-12-2026 – version 1.1.0
+
+### What's new and About
+- New **What's new / About** window with two tabs, in the NXBlogger look (rounded white card, pill tabs, light blue).
+  - *What's new* shows short, plain-language notes for the blog's author, newest first, from the new file
+    `doc/whats_new.md` (one section per day: `## v.DDMMYYYY — headline`, bullets `- **Lead** — text`), read by
+    `nxblogger/whatsnew.py` and served as JSON at `/api/whatsnew`. The technical history stays in this CHANGELOG.
+  - *About* shows the NXBlogger version (1.1.0 · v.DDMMYYYY), the blog, the author, the source code link, the user guide,
+    the GPLv3 license and what it is built with.
+- **✨ What's new** with the version badge (`v.DDMMYYYY`, the newest heading of `doc/whats_new.md`) in the Maintenance bar;
+  the badge is highlighted until the newest notes have been opened (remembered in the browser).
+- **About** link in the footer of every page, for visitors too. The window also opens from an address ending in
+  `#about` or `#whatsnew`, and closes with ×, Esc or a click outside it.
+- The PDF user guide is served by the blog at `/doc/NXBlogger-Guide.pdf` (only `.pdf` files of the `doc` folder).
+- New `static/js/info.js`; tests for the notes parser, `/api/whatsnew`, the links and the PDF route.
 
 ### License and documentation
 - NXBlogger is now licensed under the **GNU General Public License v3.0** (`LICENSE`).

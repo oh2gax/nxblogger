@@ -19,6 +19,7 @@
       <a href="{{ url_for('admin.new_post') }}">New post</a>
       <a href="{{ url_for('admin.wp_import') }}">Import</a>
       <a href="{{ url_for('admin.settings') }}">Settings</a>
+      <button type="button" class="linkbtn whatsnew-link" data-info-open="whatsnew" title="What's new in NXBlogger">✨ What's new{% if whats_new_version %} <span class="version-badge" id="versionBadge" data-version="{{ whats_new_version }}">{{ whats_new_version }}</span>{% endif %}</button>
       <form method="post" action="{{ url_for('admin.logout') }}" class="inline">
         <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
         <button type="submit" class="linkbtn">Log out</button>
@@ -61,11 +62,51 @@
     <div class="wrap footer-inner">
       <span>{% if footer_text %}{{ footer_text }}{% else %}© {{ blog_title }}{% endif %}</span>
       <span class="footer-links">
+        <a href="#about" data-info-open="about">About</a>
         <a href="{{ url_for('public.feed') }}">RSS</a>
         {% if not logged_in %}<a href="{{ url_for('admin.login') }}">Login</a>{% endif %}
       </span>
     </div>
   </footer>
+
+  <div class="info-back" id="infoBack" hidden>
+    <div class="info-card" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+      <div class="info-head">
+        <h2 id="infoTitle">What's new</h2>
+        <button type="button" class="info-close" id="infoClose" aria-label="Close">×</button>
+      </div>
+      <div class="info-tabs" role="tablist">
+        <button type="button" class="info-tab" role="tab" data-tab="whatsnew">What's new</button>
+        <button type="button" class="info-tab" role="tab" data-tab="about">About</button>
+      </div>
+      <div class="info-body" id="infoBody"></div>
+      <template id="aboutTemplate">
+        <div class="about-intro">
+          <img src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="52" height="52">
+          <div>
+            <div class="about-name">NXBlogger</div>
+            <div class="about-tag">A small, calm blog publishing system</div>
+          </div>
+        </div>
+        <div class="about-row"><div class="about-lbl">Version</div><div>{{ app_version }}{% if whats_new_version %} · {{ whats_new_version }}{% endif %}</div></div>
+        <div class="about-row"><div class="about-lbl">This blog</div><div>{{ blog_title }}</div></div>
+        <div class="about-row"><div class="about-lbl">Created by</div><div>Otso Laakso / OH2GAX</div></div>
+        <div class="about-row"><div class="about-lbl">Source code</div><div>Public repository on GitHub:
+          <a href="https://github.com/oh2gax/nxblogger" target="_blank" rel="noopener">github.com/oh2gax/nxblogger</a></div></div>
+        <div class="about-row"><div class="about-lbl">User guide</div><div>
+          <a href="{{ url_for('public.doc_file', filename='NXBlogger-Guide.pdf') }}" target="_blank" rel="noopener">NXBlogger-Guide.pdf</a>
+          <div class="about-note">Installation, writing posts, WordPress import, updating and backups (PDF).</div></div></div>
+        <div class="about-row"><div class="about-lbl">License</div><div>Free software under the
+          <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GNU General Public License v3.0</a>,
+          © 2026 Otso Laakso (OH2GAX)
+          <div class="about-note">You may use, study, change and share it, also commercially; a version you distribute
+            must stay open source under the GPLv3. See <i>LICENSE</i> in the repository.</div></div></div>
+        <div class="about-row"><div class="about-lbl">Built with</div><div>Python, Flask, gunicorn, SQLite, nginx and Let's Encrypt
+          <div class="about-note">No plugins, comments, trackers or external web services.</div></div></div>
+      </template>
+    </div>
+  </div>
+  <script src="{{ url_for('static', filename='js/info.js') }}?v={{ app_version }}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

@@ -36,6 +36,7 @@ Examples in this README use `blog.example.com` and the admin user `admin` — re
 - **Shares a server nicely** — adds one nginx site and leaves the others alone; several sites can share port 443; the code can live in `/opt` or in your home folder
 - **Updates from GitHub** — `update.sh` pulls, backs up the database, migrates it, refreshes the configuration, restarts and health-checks the service; optional nightly automatic update
 - **Backups** — daily database backup (newest 30 kept), full backups (database + images) with one command, and a plain SQLite file you can open in any SQLite tool
+- **What's new and About** — *✨ What's new* in the Maintenance bar shows short notes of new features, newest first, with the version highlighted until you have read them; the *About* link in every page's footer shows the version, the source code, the license and the user guide
 - **No external dependencies in the browser** — no CDNs, web fonts, analytics or cookies besides the admin login
 
 ![The post editor — toolbar, text with a pasted image, and the Publish box](doc/NXBlogger_Editor_1.png)
@@ -49,7 +50,8 @@ Examples in this README use `blog.example.com` and the admin user `admin` — re
 | Document | Contents |
 |---|---|
 | [doc/NXBlogger-Guide.pdf](doc/NXBlogger-Guide.pdf) | Installation, update, backup and user guide (19 pages, with screenshots): overview, server / DNS / firewall, installer and certificate, writing and managing posts, what visitors see, WordPress import, updating, backup / export / restore, configuration reference, troubleshooting and a command cheat sheet |
-| [CHANGELOG.md](CHANGELOG.md) | All changes, one entry per day (DD-MM-YYYY) |
+| [doc/whats_new.md](doc/whats_new.md) | Short notes for the blog's author, newest first, shown in the *What's new* window of the blog |
+| [CHANGELOG.md](CHANGELOG.md) | All changes in technical detail, one entry per day (DD-MM-YYYY) |
 | This README | The same topics in short, plus the software architecture, project structure and URL endpoints |
 
 ---
@@ -381,7 +383,8 @@ nxblogger/
 │   ├── nginx/                 https.conf.tmpl (the site), http.conf.tmpl (port 80: ACME + redirect)
 │   └── systemd/               nxblogger.service, backup service + timer, update service + timer
 ├── doc/
-│   ├── NXBlogger-Guide.pdf    installation, update, backup and user guide
+│   ├── NXBlogger-Guide.pdf    installation, update, backup and user guide (also served at /doc/NXBlogger-Guide.pdf)
+│   ├── whats_new.md           notes for the What's new window (v.DDMMYYYY sections, newest first)
 │   └── *.png                  screenshots used in this README
 ├── nxblogger/                 the Flask application
 │   ├── __init__.py            create_app(): configuration, blueprints, CSRF, security headers, error pages
@@ -393,8 +396,9 @@ nxblogger/
 │   ├── public.py              front page, posts, tags, archive, search, RSS, health check, old WordPress links
 │   ├── admin.py               maintenance pages: login, posts, editor, upload API, settings, import
 │   ├── wpimport.py            WordPress WXR import: wpautop, shortcodes, block editor, images, URL rewriting
+│   ├── whatsnew.py            reads doc/whats_new.md for the What's new window and the version label
 │   ├── templates/             Jinja2 templates (blog pages, feed.xml, admin/*)
-│   └── static/                style.css, editor.js, post.js (lightbox), favicon.svg
+│   └── static/                style.css, editor.js, post.js (lightbox), info.js (What's new / About), favicon.svg
 └── tests/                     pytest tests (conftest.py, test_app.py)
 ```
 
@@ -410,6 +414,8 @@ nxblogger/
 | GET | `/archive` | All posts by year, with the tag list |
 | GET | `/feed.xml` | RSS 2.0 feed of the 20 newest posts |
 | GET | `/healthz` | Health check for monitoring: `{"status": "ok"}` |
+| GET | `/api/whatsnew` | Notes of the What's new window: `{version, latest, app_version, entries: [{date, version, headline, items: [{lead, text}]}]}` (newest 10) |
+| GET | `/doc/<file>.pdf` | PDF documents of the `doc` folder, e.g. the user guide |
 | GET | `/uploads/<path>` | Uploaded images (served by nginx in production) |
 | GET | `/static/<path>` | CSS, JavaScript and icon (served by nginx in production) |
 | GET | `/YYYY/MM/DD/<slug>/`, `/YYYY/MM/<slug>/`, `/?p=<id>` | Old WordPress addresses → 301 redirect to `/post/<slug>` |
@@ -461,6 +467,16 @@ All `/admin/*` pages except the login require the admin login, and every POST re
 ## Changelog
 
 A detailed record of all changes, fixes and new features is maintained in [CHANGELOG.md](CHANGELOG.md).
+
+Short notes in plain language for the blog's author are in [doc/whats_new.md](doc/whats_new.md) and shown in the blog's **What's new** window. Add one section per day of development, newest first:
+
+```markdown
+## v.12122026 — A headline in a few words
+
+- **Short lead** — one or two sentences of what changed and what it means for the user.
+```
+
+The newest heading becomes the version label in the Maintenance bar and in *About*.
 
 ---
 

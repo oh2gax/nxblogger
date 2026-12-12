@@ -284,6 +284,62 @@ input:focus, select:focus, textarea:focus {
 .editor-status { min-height: 1.4em; font-size: .85rem; color: var(--muted); margin-top: 8px; }
 .delete-form { margin-top: 18px; }
 
+/* What's new / About window ---------------------------------------------------- */
+.version-badge {
+  display: inline-block; margin-left: 4px; padding: 0 9px; border-radius: var(--pill); font-family: var(--mono);
+  font-size: .78rem; line-height: 1.6; background: rgba(255, 255, 255, .2); color: #fff;
+}
+.version-badge.new { background: #fcd679; color: #4a3500; }
+body.info-open { overflow: hidden; }
+.info-back {
+  position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center;
+  padding: 20px; background: rgba(20, 36, 52, .45);
+}
+.info-card {
+  width: min(680px, 100%); height: min(680px, calc(100vh - 40px)); display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: 0 12px 40px rgba(20, 36, 52, .25); overflow: hidden;
+}
+.info-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 24px 6px; }
+.info-head h2 { margin: 0; font-size: 1.3rem; }
+.info-close {
+  width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--border); background: var(--primary-softer);
+  color: var(--primary-dark); font-size: 1.3rem; line-height: 1; cursor: pointer;
+}
+.info-close:hover { background: var(--primary-soft); }
+.info-tabs { display: flex; gap: 6px; padding: 8px 24px 14px; border-bottom: 1px solid var(--border); }
+.info-tab {
+  padding: 5px 16px; border-radius: var(--pill); border: 1px solid var(--border); background: var(--primary-softer);
+  color: var(--primary-dark); font: inherit; font-size: .88rem; font-weight: 550; cursor: pointer;
+}
+.info-tab:hover { background: var(--primary-soft); }
+.info-tab.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.info-body { flex: 1; overflow-y: auto; padding: 14px 24px 24px; font-size: .95rem; }
+.info-intro { color: var(--muted); font-size: .88rem; margin: 4px 0 8px; }
+.wn-version {
+  display: flex; align-items: baseline; gap: 12px; margin: 20px 0 4px; padding-bottom: 5px;
+  border-bottom: 1px solid var(--border);
+}
+.wn-vnum { font-family: var(--mono); font-weight: 700; color: var(--primary-dark); }
+.wn-vdate { color: var(--muted); font-size: .85rem; }
+.wn-headline { font-weight: 650; color: #1c3044; margin: 8px 0 6px; line-height: 1.4; }
+.wn-notes { margin: 0; padding-left: 20px; }
+.wn-notes li { margin: 7px 0; line-height: 1.55; color: #3d5469; }
+.wn-notes li b { color: var(--text); }
+.wn-notes code, .about-row code { background: #f0f6fc; padding: 1px 5px; border-radius: 5px; font-size: .85em; }
+.wn-foot { color: var(--muted); font-size: .85rem; margin-top: 18px; }
+.about-intro { display: flex; align-items: center; gap: 14px; margin: 6px 0 12px; }
+.about-intro img { border-radius: 12px; box-shadow: var(--shadow); }
+.about-name { font-size: 1.35rem; font-weight: 700; color: #1c3044; }
+.about-tag { color: var(--muted); font-size: .92rem; }
+.about-row {
+  display: grid; grid-template-columns: 120px 1fr; gap: 12px; padding: 10px 0;
+  border-bottom: 1px solid var(--border); line-height: 1.5;
+}
+.about-row:last-child { border-bottom: none; }
+.about-lbl { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding-top: 3px; }
+.about-note { color: var(--muted); font-size: .85rem; margin-top: 2px; }
+
 /* Footer ---------------------------------------------------------------------- */
 .site-footer { padding: 22px 0 30px; color: var(--muted); font-size: .88rem; }
 .footer-inner { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--border); padding-top: 18px; }
@@ -297,6 +353,10 @@ input:focus, select:focus, textarea:focus {
   .grid-2 { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
+  .info-back { padding: 10px; }
+  .info-card { height: calc(100vh - 20px); }
+  .info-head, .info-tabs, .info-body { padding-left: 16px; padding-right: 16px; }
+  .about-row { grid-template-columns: 1fr; gap: 2px; }
   body { font-size: 16px; }
   .card { padding: 20px; }
   .post { padding: 24px 20px; }

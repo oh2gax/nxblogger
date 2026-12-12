@@ -4,17 +4,19 @@ from datetime import timedelta
 from flask import Flask, render_template, request
 
 from . import db as dbmod
+from . import whatsnew
 from .auth import check_csrf, csrf_token, is_logged_in
 from .config import build_config
 from .content import parse_dt
 
-__version__ = "1.0.1"
+__version__ = "1.1.0"
 
 
 def create_app(overrides=None):
     app = Flask(__name__, static_folder="static", template_folder="templates")
     cfg = build_config(overrides)
     app.config.update(cfg)
+    app.config["APP_VERSION"] = __version__
     app.permanent_session_lifetime = timedelta(seconds=cfg["PERMANENT_SESSION_LIFETIME"])
 
     if app.config.get("BEHIND_PROXY"):
@@ -45,6 +47,7 @@ def create_app(overrides=None):
             "blog_subtitle": dbmod.get_setting("blog_subtitle", "Notes, thoughts and projects"),
             "footer_text": dbmod.get_setting("footer_text", ""),
             "app_version": __version__,
+            "whats_new_version": whatsnew.latest_version(),
         }
 
     @app.template_filter("date")
