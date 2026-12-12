@@ -2,6 +2,19 @@
 
 All notable changes to NXBlogger are recorded here, one entry per day (DD-MM-YYYY).
 
+## 12-12-2026
+
+### License and documentation
+- NXBlogger is now licensed under the **GNU General Public License v3.0** (`LICENSE`).
+- README rewritten in the same style as the author's other projects: introduction with screenshots, features, documentation,
+  requirements, software architecture, installation, writing posts, WordPress import, updating, backup / export / restore,
+  configuration, local development, project structure, URL endpoints, troubleshooting, acknowledgements, contributing and license
+  (with *Credit and commercial use*).
+- New `CITATION.cff` for GitHub's *Cite this repository* button.
+- New screenshots `doc/NXBlogger_Main_Screen_1.png` and `doc/NXBlogger_Editor_1.png` (a demo blog) for the README.
+- README corrections: the restore steps now end with `update.sh --force` (fixes permissions for both `/opt` and home-folder
+  installs), and copying backups off the server is described for both install types.
+
 ## 03-11-2026 – version 1.0.1
 
 ### WordPress import

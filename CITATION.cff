@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use NXBlogger or build on it, please credit it as below."
+title: "NXBlogger"
+abstract: "A small, calm blog publishing system (Python, Flask, nginx, SQLite) with paste-a-screenshot image uploads and WordPress import."
+type: software
+authors:
+  - family-names: Laakso
+    given-names: Otso
+    alias: OH2GAX
+repository-code: "https://github.com/oh2gax/nxblogger"
+version: "1.0.1"
+keywords:
+  - blog
+  - publishing
+  - Flask
+  - WordPress import
+  - SQLite

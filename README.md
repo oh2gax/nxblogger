@@ -1,211 +1,255 @@
 # NXBlogger
 
-A small, calm blog publishing system written in Python (Flask), served by gunicorn behind nginx with HTTPS.
-It can import an existing WordPress blog from a WordPress export file.
+A small, calm **blog publishing system** written in Python (**Flask**), served by **gunicorn** behind **nginx** with HTTPS. It is made for one author who wants to write posts with text and pictures — without plugins, comments, trackers or a heavy admin panel. Images go into a post the easy way: **paste a screenshot straight into the editor (Ctrl+V)**, drag & drop files, or pick them from a folder.
 
-- Light blue, simple UI with rounded buttons
-- Maintenance pages to add, edit, publish and delete posts
-- Images by file upload, **paste a screenshot straight into the editor (Ctrl+V)**, or drag & drop
-- WordPress import (posts, drafts, tags, captions, galleries, featured images, image files)
-- No comments, no tracking, no external CDNs
-- Runs as a systemd service on Ubuntu 24.04 LTS; HTTPS on a port you choose (default **8800**)
-- Free Let's Encrypt certificate for your domain, renewed automatically
-- `update.sh` pulls new code from GitHub and restarts the service
+An existing **WordPress** blog can be moved over from WordPress's own export file: posts, drafts, publish dates, tags, captions, galleries, featured images and the image files themselves. Old WordPress links keep working — they are redirected to the new addresses.
 
-One admin user (default name **admin**, chosen at install time). The password is stored only as a salted
-scrypt hash (one-way), never in plain text.
+Everything is stored in one **SQLite** database file plus an uploads folder, so the whole blog is easy to back up, copy and inspect. A one-command installer sets up the service, nginx and a free **Let's Encrypt** certificate on Ubuntu 24.04 LTS, and `update.sh` brings in new versions from GitHub.
 
-Examples below use `blog.example.com` – replace it with your own domain.
+![NXBlogger front page — the post list with thumbnails, dates and summaries](doc/NXBlogger_Main_Screen_1.png)
 
-📘 **A printable guide** with screenshots (installation, writing posts, updating, backups) is in
-[`doc/NXBlogger-Guide.pdf`](doc/NXBlogger-Guide.pdf).
+*The front page of a demo blog: newest posts as cards with thumbnail, date, title and summary, the search box and the Archive link. The light blue theme with rounded buttons is the same on phones.*
+
+> **📘 User guide:** a printable 19-page guide with screenshots — installation, writing posts, WordPress import, updating, backup and restore — is in [doc/NXBlogger-Guide.pdf](doc/NXBlogger-Guide.pdf).
+
+Examples in this README use `blog.example.com` and the admin user `admin` — replace them with your own values.
 
 ---
 
-## Contents
+## Features
 
-1. [Project layout](#1-project-layout)
-2. [Get the code](#2-get-the-code)
-3. [Prepare the AWS instance](#3-prepare-the-aws-instance)
-4. [Install on the server](#4-install-on-the-server)
-5. [Updating](#5-updating)
-6. [Writing posts](#6-writing-posts)
-7. [Importing from WordPress](#7-importing-from-wordpress)
-8. [Admin password](#8-admin-password)
-9. [Configuration](#9-configuration)
-10. [Backups and restore](#10-backups-and-restore)
-11. [Local development on Windows](#11-local-development-on-windows)
-12. [Troubleshooting](#12-troubleshooting)
+- **Calm, simple layout** — light blue theme, rounded buttons, readable typography; works on desktop, tablet and phone
+- **Rich text editor** — headings, bold / italic / underline / strikethrough, lists, quotes, code blocks, links, divider, undo / redo and an HTML source view; **Ctrl+S** saves
+- **Images the easy way** — paste a screenshot from the clipboard (**Ctrl+V**), drag & drop one or more files, or use the Image button; PNG, JPEG, GIF and WebP up to 25 MB; pasted Word / web images (inline base64) are stored as files too
+- **Drafts and publish dates** — keep a post as a draft until it is ready, back-date or re-date posts freely
+- **Tags, archive, search and RSS** — tag pages, a year-by-year archive with a tag list, full-text search of titles and text, and an RSS feed at `/feed.xml`
+- **Click-to-zoom images** — readers can open any picture larger; tall portrait photos are kept within the screen
+- **WordPress import** — from the standard WXR export (Tools → Export) in the browser or on the command line:
+  - classic-editor text converted into paragraphs and line breaks like WordPress shows them; block-editor (Gutenberg) content cleaned
+  - `[caption]` → image with caption, `[gallery]` and block galleries → image grid, YouTube links → embedded player
+  - categories and tags → tags, drafts → drafts, featured images → thumbnails
+  - images copied from a `wp-content/uploads` zip or folder, or downloaded from the old site, and links rewritten to the local copies
+  - old addresses such as `/2025/08/12/post-name/` and `/?p=123` redirect to the new posts; safe to run again
+- **Maintenance pages** — post list with search, status filter and Publish / Unpublish / Delete; settings for title, subtitle, footer text and posts per page; password change
+- **Security** — one admin user with a salted **scrypt** password hash (never stored in plain text), login throttling (5 attempts / 15 min per IP), CSRF tokens on every form, all post HTML sanitised with **nh3** (iframes only from YouTube and Vimeo), hardened systemd service
+- **One-command install** — `install.sh` sets up packages, service user, Python environment, database, nginx, the systemd service and a **Let's Encrypt** certificate with automatic renewal; safe to run again
+- **Shares a server nicely** — adds one nginx site and leaves the others alone; several sites can share port 443; the code can live in `/opt` or in your home folder
+- **Updates from GitHub** — `update.sh` pulls, backs up the database, migrates it, refreshes the configuration, restarts and health-checks the service; optional nightly automatic update
+- **Backups** — daily database backup (newest 30 kept), full backups (database + images) with one command, and a plain SQLite file you can open in any SQLite tool
+- **No external dependencies in the browser** — no CDNs, web fonts, analytics or cookies besides the admin login
+
+![The post editor — toolbar, text with a pasted image, and the Publish box](doc/NXBlogger_Editor_1.png)
+
+*The editor: formatting toolbar, the text exactly as it will look in the blog, and the Publish box with status, date, tags and the Save buttons.*
 
 ---
 
-## 1. Project layout
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [doc/NXBlogger-Guide.pdf](doc/NXBlogger-Guide.pdf) | Installation, update, backup and user guide (19 pages, with screenshots): overview, server / DNS / firewall, installer and certificate, writing and managing posts, what visitors see, WordPress import, updating, backup / export / restore, configuration reference, troubleshooting and a command cheat sheet |
+| [CHANGELOG.md](CHANGELOG.md) | All changes, one entry per day (DD-MM-YYYY) |
+| This README | The same topics in short, plus the software architecture, project structure and URL endpoints |
+
+---
+
+## Requirements
+
+| Item | Details |
+|---|---|
+| Server | **Ubuntu 24.04 LTS**, e.g. AWS EC2 (t3.micro / t3.small) or AWS Lightsail; 1 GB of memory and 10+ GB of disk are enough |
+| Domain name | A DNS name for the blog, e.g. `blog.example.com`, with an **A record** pointing to the server's fixed public IP (AWS *Elastic IP*, Lightsail *Static IP*) |
+| Open ports | **TCP 80** (Let's Encrypt validation and redirect) and the HTTPS port — **443**, or any other port such as **8800** |
+| Access | SSH login with a user that can use `sudo` |
+| Python | 3.12 (comes with Ubuntu 24.04); the packages in `requirements.txt` are installed into a virtual environment by the installer |
+
+---
+
+## Software Architecture
 
 ```
-nxblogger/
-├── install.sh              first-time installer (Ubuntu 24.04)
-├── update.sh               pull from GitHub + update + restart
-├── manage.py               CLI: run, init-db, set-password, import-wp, backup
-├── wsgi.py                 gunicorn entry point
-├── requirements.txt
-├── CHANGELOG.md            daily change log (DD-MM-YYYY)
-├── deploy/
-│   ├── common.sh           helpers shared by install.sh / update.sh
-│   ├── nginx/*.tmpl        nginx site templates
-│   ├── systemd/*           service, update timer, backup timer
-│   └── nxblogger.env.example
-├── nxblogger/              the Flask application
-│   ├── admin.py  public.py  auth.py  content.py  media.py  wpimport.py  db.py  config.py
-│   ├── templates/          HTML templates
-│   └── static/             CSS, JavaScript (editor), favicon
-└── tests/                  pytest tests
+ Browser ──HTTPS──▶ nginx ──────────────▶ gunicorn (127.0.0.1:8801) ──▶ NXBlogger (Flask)
+ (visitors, you)     │  TLS (Let's Encrypt)      systemd service              │
+                     │  /uploads/  ─────────────────────────────────────┐     ├─▶ SQLite database
+                     │  /static/   ──────────────────────────────┐      │     │   /var/lib/nxblogger/data/nxblogger.db
+                     ▼                                           ▼      ▼     └─▶ uploads folder
+               port 80: ACME challenge + redirect        /var/lib/nxblogger/static, /uploads
 ```
 
-On the server:
+- **nginx** terminates HTTPS on the chosen port, serves the images (`/uploads/`) and the style and script files (`/static/`) directly, and passes everything else to the application. Plain `http://` sent to the HTTPS port is redirected, and port 80 answers only the Let's Encrypt challenge and redirects to HTTPS.
+- **gunicorn** runs the Flask application as the systemd service `nxblogger`, listening only on `127.0.0.1:8801`. The service runs as its own `nxblogger` user (code in `/opt`) or as the owner of the code folder (code in a home folder), with `ProtectSystem=strict`, `ProtectHome=read-only`, `NoNewPrivileges` and write access only to the data folder.
+- **SQLite** (WAL mode) holds the posts, tags, settings, the admin user and the login throttling; the schema is created and migrated automatically on start-up and by `update.sh`.
+- **Images** are validated with Pillow and stored as files under `/var/lib/nxblogger/uploads/YYYY/MM/` (WordPress images under `uploads/wp/`). A shared group `nxblogger` with set-group-ID folders lets nginx read new files.
+- **Post HTML** is cleaned with nh3 on every save and import: no scripts, styles or event handlers; links get `rel="noopener noreferrer"`.
+- **Configuration** is in `/etc/nxblogger/nxblogger.env` (root and the service only); the blog title, subtitle, footer and posts per page are stored in the database and edited on the Settings page.
+- **Timers:** a daily database backup (03:30) and, if enabled, a nightly `update.sh` run (about 04:00). Certificates are renewed by Ubuntu's `certbot.timer`, after which nginx is reloaded.
+
+### Where things live on the server
 
 | What | Where |
 |---|---|
-| Program (git clone) | `/opt/nxblogger` – or a folder in your home, e.g. `/home/ubuntu/nxblogger` |
-| Python virtualenv | `<program folder>/venv` |
+| Program (git clone) | `/opt/nxblogger` — or a folder in your home, e.g. `/home/ubuntu/nxblogger` |
+| Python virtual environment | `<program folder>/venv` |
 | Configuration | `/etc/nxblogger/nxblogger.env` |
 | Database (SQLite) | `/var/lib/nxblogger/data/nxblogger.db` |
 | Uploaded images | `/var/lib/nxblogger/uploads/` |
+| Static files served by nginx | `/var/lib/nxblogger/static/` (copied from the program at install / update) |
 | Backups | `/var/lib/nxblogger/backups/` |
-| TLS certificate links | `/etc/nxblogger/ssl/` |
+| TLS certificate links | `/etc/nxblogger/ssl/` (→ Let's Encrypt, or a self-signed fallback) |
 | nginx site | `/etc/nginx/sites-available/nxblogger` |
-| Service | `nxblogger.service` (runs as user `nxblogger`, or as you when the code is in your home folder) |
-| Static files served by nginx | `/var/lib/nxblogger/static/` (copied from the program at install/update) |
+| Services and timers | `nxblogger.service`, `nxblogger-backup.timer`, `nxblogger-update.timer` |
+| Management command | `/usr/local/bin/nxblogger-manage` |
 
-## 2. Get the code
+---
 
-The official repository is **https://github.com/oh2gax/nxblogger**. To run the blog as it is, just clone it
-on the server (section 4).
+## Installation
 
-If you want to make your own changes, **fork** the repository on GitHub and use your fork's URL everywhere
-below. `update.sh` then pulls from your fork.
+### 1. Prepare the server, DNS and firewall
 
-Working on Windows (e.g. in `C:\Coding\nxblogger`) and pushing to your fork:
-
-```bash
-git clone https://github.com/<your-github-user>/nxblogger.git
-cd nxblogger
-# ...edit...
-git add .
-git commit -m "Describe the change"
-git push
-```
-
-`.gitattributes` keeps Unix line endings (LF) for all files, so the shell scripts work on Ubuntu even when
-they are edited on Windows. Run the scripts with `sudo bash script.sh`. If you add new scripts on Windows, mark them
-executable with `git update-index --chmod=+x script.sh`.
-
-**Private fork?** The server needs read access. The easiest way is a read-only *deploy key*. The
-`github-nxblogger` host alias keeps it separate from any other GitHub keys on the server. Run these as the user
-that will own the code: yourself for a home-folder install, or with `sudo -i` (root) for `/opt`:
-
-```bash
-ssh-keygen -t ed25519 -f ~/.ssh/nxblogger_deploy -N ""
-printf 'Host github-nxblogger\n  HostName github.com\n  IdentityFile ~/.ssh/nxblogger_deploy\n  IdentitiesOnly yes\n' >> ~/.ssh/config
-chmod 600 ~/.ssh/config
-cat ~/.ssh/nxblogger_deploy.pub
-# GitHub → repo → Settings → Deploy keys → Add deploy key (leave write access off), paste the key
-git clone git@github-nxblogger:<your-github-user>/nxblogger.git ~/nxblogger
-```
-
-## 3. Prepare the AWS instance
-
-1. Ubuntu Server 24.04 LTS, e.g. t3.micro / t3.small, with 10+ GB disk.
-2. Attach an **Elastic IP**, so the address does not change when the instance restarts.
-3. DNS: create an **A record** for your blog name, e.g. `blog.example.com → <Elastic IP>`.
-4. **Security group** inbound rules:
+1. Create an **Ubuntu Server 24.04 LTS** instance and give it a fixed public IP (AWS: *Elastic IP*; Lightsail: *Static IP*).
+2. DNS: create an **A record** `blog.example.com → <server IP>`. When you move an existing blog, lower the record's TTL to about 300 s a day in advance.
+3. Firewall — **AWS EC2:** security group; **Lightsail:** instance → *Networking* → IPv4 **and** IPv6 firewall:
 
    | Port | Why |
    |---|---|
    | TCP 22 | SSH (preferably only from your own IP) |
-   | TCP 8800 | the blog (HTTPS) – or the port you choose |
-   | TCP 80 | Let's Encrypt validation and renewal (also redirects to HTTPS) |
+   | TCP 80 | Let's Encrypt validation and renewal, redirect to HTTPS |
+   | TCP 443 (or e.g. 8800) | the blog (HTTPS) |
 
-   If you enable `ufw` on the instance, open the same ports there:
-   `sudo ufw allow 22,80,8800/tcp`.
+   If `ufw` is enabled on the server, open the same ports there, e.g. `sudo ufw allow 22,80,443/tcp`.
+4. Update Ubuntu and reboot if asked:
 
-## 4. Install on the server
+   ```bash
+   sudo apt-get update && sudo apt-get -y upgrade
+   sudo reboot
+   ```
 
-> **Server already runs nginx and other sites?** That is fine – see [4.1](#41-servers-that-already-run-nginx).
+### 2. Clone the repository
 
 ```bash
-ssh ubuntu@blog.example.com
-sudo apt-get update && sudo apt-get install -y git
-sudo git clone https://github.com/oh2gax/nxblogger.git /opt/nxblogger   # or your fork
-# ...or in your home folder (the service then runs as you, like your other home-folder apps):
-#   git clone https://github.com/oh2gax/nxblogger.git ~/nxblogger   and use ~/nxblogger below
-sudo bash /opt/nxblogger/install.sh --domain blog.example.com --port 8800 \
-     --title "My Blog" --admin-user admin --email you@example.com
+sudo apt-get install -y git
+sudo git clone https://github.com/oh2gax/nxblogger.git /opt/nxblogger
 ```
 
-The installer:
+**Or in your home folder**, as your own user and without `sudo` — the service then runs as you, like your other home-folder programs. Use `~/nxblogger` instead of `/opt/nxblogger` in all commands:
+
+```bash
+git clone https://github.com/oh2gax/nxblogger.git ~/nxblogger
+```
+
+### 3. Run the installer
+
+```bash
+sudo bash /opt/nxblogger/install.sh --domain blog.example.com --port 443 --title "My Blog" --admin-user admin
+```
+
+The installer asks for the **admin password** (at least 8 characters), then:
 
 1. installs the system packages (Python, nginx, certbot, sqlite3 …),
-2. creates the service user `nxblogger` and the data folders,
+2. creates the service user and the data folders under `/var/lib/nxblogger`,
 3. writes `/etc/nxblogger/nxblogger.env` with a random secret key,
-4. creates the Python virtualenv and the database,
-5. **asks for the admin password** for the admin user (or use `--admin-password`),
-6. configures nginx for HTTPS on port 8800 and starts the `nxblogger` service,
-7. requests a **Let's Encrypt** certificate for your domain and sets up automatic renewal.
+4. creates the Python virtual environment and the database,
+5. configures nginx and starts the `nxblogger` service,
+6. requests a **Let's Encrypt** certificate and sets up automatic renewal,
+7. enables the daily database backup.
 
-Then open **https://blog.example.com:8800/**. The maintenance pages are at
-**https://blog.example.com:8800/admin/** (there is also a small *Login* link in the footer).
-
-Installer options:
+Then open **https://blog.example.com/**. The maintenance pages are at **https://blog.example.com/admin/** (there is also a small *Login* link in the footer).
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--domain NAME` | – (required) | DNS name of the blog, e.g. `blog.example.com` |
-| `--port N` | `8800` | public HTTPS port (use `443` for a URL without a port) |
-| `--app-port N` | `8801` | internal gunicorn port (127.0.0.1 only) |
-| `--email ADDR` | – | e-mail for Let's Encrypt expiry notices |
-| `--self-signed` | – | skip Let's Encrypt (browser will warn) |
-| `--auto-update` / `--no-auto-update` | off | daily automatic `update.sh` run |
+| `--domain NAME` | – (required) | DNS name of the blog |
+| `--port N` | `8800` | public HTTPS port — `443` gives addresses without a port number |
 | `--title TEXT` | `My Blog` | blog title (can be changed later in Settings) |
 | `--admin-user NAME` | `admin` | admin user name |
 | `--admin-password PW` | asked | initial admin password |
+| `--email ADDR` | – | optional e-mail registered with Let's Encrypt |
+| `--app-port N` | `8801` | internal gunicorn port (127.0.0.1 only) |
+| `--self-signed` | – | skip Let's Encrypt (browsers will warn) |
+| `--auto-update` / `--no-auto-update` | off | nightly automatic `update.sh` run |
 
-The installer can be run again at any time, for example to change the port
-(`sudo bash /opt/nxblogger/install.sh --port 443`). Data and settings are kept.
+The installer is **safe to run again** at any time — to change an option (e.g. `--port 8800`), to retry the certificate or to turn automatic updates on. Posts, images, password and settings are kept.
 
-### 4.1 Servers that already run nginx
+### 4. The HTTPS certificate
 
-NXBlogger adds one nginx site file (`/etc/nginx/sites-available/nxblogger`) and leaves the other sites alone,
-so it can share a server with other web apps and `certbot --nginx` certificates.
+- Let's Encrypt validates the name over **port 80**, so the DNS name must already point to the server and port 80 must be open. The certificate is for the name, not the port, so it also works on e.g. 8800.
+- Until it succeeds, the blog runs with a temporary self-signed certificate. Fix the cause and run the installer again. Let's Encrypt allows only a few failed attempts per hour — check the DNS first, e.g. `dig +short @1.1.1.1 blog.example.com`.
+- Renewal is automatic (`certbot.timer`; nginx is reloaded afterwards). Test it with `sudo certbot renew --dry-run`.
 
-- **Same HTTPS port as your other sites:** nginx picks the site by its name, so several sites can share
-  port 443. Use `--port 443` and the blog gets clean addresses like `https://blog.example.com/`.
-- **Internal port:** gunicorn uses `127.0.0.1:8801`. If another program already uses it, the installer stops;
-  pick a free one with `--app-port N`. Check used ports with `sudo ss -ltnp`.
-- **Same name in another site:** if another enabled nginx site already has `server_name blog.example.com`
-  (for example an old blog), the installer stops and names the file. Disable that site first.
-- **Certificates:** NXBlogger gets its own certificate with certbot's *webroot* method. Your other
-  certificates and their renewals are not affected.
-- The installer restarts nginx once (other sites pause for about a second).
-- **Code in your home folder** (e.g. `/home/ubuntu/nxblogger`, cloned as yourself without sudo) is fine: the
-  service then runs as you, `update.sh` runs git and pip as you, so your files stay yours, and nginx serves a
-  copy of the static files from `/var/lib/nxblogger/static`. Code in `/opt/nxblogger` runs as its own
-  `nxblogger` user.
+### 5. Servers that already run other websites
 
-**AWS Lightsail:** Lightsail has its own firewall instead of security groups: instance → **Networking** →
-IPv4 and IPv6 firewall. Ports 80 and 443 must be allowed (plus your own `--port` if it's not 443).
+NXBlogger adds one nginx site file and leaves the other sites and their `certbot --nginx` certificates alone.
 
-### About Let's Encrypt
+- **Several sites can share port 443** — nginx picks the site by its name. Use `--port 443` for clean addresses.
+- **Same name in another site:** if another enabled nginx site already has `server_name blog.example.com` (an old blog, for example), the installer stops and names the file. Disable that site first.
+- **Internal port taken:** if another program uses `127.0.0.1:8801`, the installer stops; choose a free port with `--app-port N` (check with `sudo ss -ltnp`).
+- **Certificates:** NXBlogger gets its own certificate with certbot's *webroot* method; other certificates are not affected.
+- nginx restarts once during installation, so other sites pause for about a second.
 
-- The certificate is for the name, not the port, so it works on port 8800 as well.
-- Validation and renewal use **port 80**, so keep TCP 80 open in the security group.
-- If the request fails (DNS not pointing to the server yet, or port 80 closed), the blog keeps running with a
-  self-signed certificate. Fix the cause and run `sudo bash /opt/nxblogger/install.sh` again.
-- Renewal is done by Ubuntu's `certbot.timer`; nginx is reloaded automatically after a renewal.
-  Test it with `sudo certbot renew --dry-run`.
+### 6. Check that everything works
 
-## 5. Updating
+```bash
+systemctl status nxblogger --no-pager       # active (running)
+curl -s https://blog.example.com/healthz     # {"status": "ok"}
+```
 
-Workflow: make changes on Windows → commit → `git push` (to your fork). Then on the server:
+---
+
+## Writing posts
+
+- **Maintenance → New post** — type the title and the text; the text appears just as it will look in the blog. Choose *Draft* or *Published* and click **Save** (or press **Ctrl+S**); *Save & view* opens the post afterwards.
+- **Images:**
+  - **Paste** — take a screenshot (Windows **Win+Shift+S**, Mac **Cmd+Ctrl+Shift+4**) or copy an image, click in the text and press **Ctrl+V**
+  - **Drag & drop** — one or more image files from your file manager into the text
+  - **Image** button — choose one or more files
+  - PNG, JPEG, GIF and WebP up to 25 MB each. Click an image and press Delete to remove it. The first image of a post is its thumbnail on the front page.
+- **Publish box:** status, publish date, tags (comma separated) and under *More options* the URL slug and a custom summary (empty = automatic).
+- **HTML** shows the HTML source for fine-tuning. All HTML is cleaned when it is saved (scripts removed; YouTube and Vimeo iframes allowed).
+- **Maintenance → Posts** has search, a status filter and Edit / View / Publish / Unpublish / Delete for each post.
+- **Maintenance → Settings:** blog title, subtitle, footer text, posts per page, and **Change password** (at least 8 characters). Forgot the password? `sudo nxblogger-manage set-password` on the server. After 5 failed logins from the same IP address, login is blocked for 15 minutes.
+
+The [user guide](doc/NXBlogger-Guide.pdf) shows every screen.
+
+---
+
+## Importing from WordPress
+
+### 1. Export from WordPress
+
+1. WordPress admin → **Tools → Export → All content → Download Export File** — an `.xml` file with posts, drafts, tags, categories and dates.
+2. The images are **not** in that file. Get the `wp-content/uploads` folder as a **zip** (hosting file manager, FTP, or a backup plugin such as UpdraftPlus and its `…-uploads.zip`) — or let the importer **download them from the old site** while it is still online.
+
+> **Moving the blog to a new server?** Take the export and the images **before** you point the DNS name to the new server.
+
+### 2. Import in the browser (small and medium blogs)
+
+**Maintenance → Import**: choose the `.xml` file and, optionally, the uploads `.zip`, tick the options and click **Start import**. Uploads up to 200 MB are accepted (`NXB_MAX_UPLOAD_MB`).
+
+### 3. Import on the command line (large blogs)
+
+Copy the files to the server (e.g. with WinSCP, or `scp export.xml uploads.zip user@blog.example.com:~/`), then:
+
+```bash
+sudo nxblogger-manage import-wp ~/export.xml --uploads ~/uploads.zip
+# or, without a zip, while the old site is still online:
+sudo nxblogger-manage import-wp ~/export.xml --download-images
+```
+
+| Option | Meaning |
+|---|---|
+| `--uploads FILE\|DIR` | zip file or folder with `wp-content/uploads` |
+| `--download-images` | download missing images from the old site |
+| `--skip-drafts` | do not import drafts (by default they become drafts) |
+| `--include-pages` | also import WordPress pages, as ordinary posts |
+| `--update-existing` | overwrite posts imported earlier |
+
+Posts imported earlier are recognised by their WordPress ID and skipped, so the import is safe to run again. Image links to `…/wp-content/uploads/…` are rewritten to `/uploads/wp/…` when the file has been copied or downloaded; the report tells you if some images still point to the old site.
+
+---
+
+## Updating
+
+Publish your changes on GitHub, then on the server:
 
 ```bash
 sudo bash /opt/nxblogger/update.sh
@@ -213,139 +257,96 @@ sudo bash /opt/nxblogger/update.sh
 
 `update.sh`:
 
-1. fetches from GitHub and stops if there is nothing new (`--force` re-applies anyway),
-2. shows the new commits and fast-forwards the code,
-3. backs up the database (`/var/lib/nxblogger/backups`; together with the nightly backups the newest 30 are kept),
-4. updates the Python packages from `requirements.txt`,
-5. migrates the database,
-6. regenerates the nginx and systemd config from the templates and reloads nginx,
-7. restarts the service and checks that it answers. If the health check fails, it prints the commands
-   to roll back.
+1. fetches from GitHub and stops if there is nothing new (`--force` re-applies anyway, e.g. after editing the settings file),
+2. shows the new commits and fast-forwards the code — git and pip run as the owner of the code folder, so a home-folder install stays yours,
+3. backs up the database (together with the nightly backups the newest 30 are kept),
+4. updates the Python packages from `requirements.txt` and migrates the database,
+5. regenerates the nginx and systemd configuration from the templates in `deploy/` and reloads nginx,
+6. restarts the service and checks that it answers — if not, it prints the commands to roll back.
 
-**Automatic updates:** `sudo bash /opt/nxblogger/install.sh --auto-update` enables a timer that runs
-`update.sh` every night around 04:00. Check with `systemctl list-timers nxblogger*`, and see the log with
-`journalctl -u nxblogger-update`.
+**Automatic updates:** `sudo bash /opt/nxblogger/install.sh --auto-update` runs `update.sh` every night at about 04:00 (`--no-auto-update` turns it off; log: `journalctl -u nxblogger-update`).
 
-Do not edit files in `/opt/nxblogger` directly on the server. `update.sh` refuses to run if it finds
-local changes.
+Don't edit files in the program folder on the server: `update.sh` refuses to run if it finds local changes. Undo them with `git -C <program folder> checkout -- .` (with `sudo` for `/opt`).
 
-## 6. Writing posts
+### Your own changes
 
-- **Maintenance → New post**. Give it a title, write the text, then choose *Draft* or *Published* and click **Save**
-  (or press **Ctrl+S**). *Save & view* opens the post afterwards.
-- **Images:**
-  - **Paste:** take a screenshot (e.g. Win+Shift+S), click in the editor and press **Ctrl+V**.
-  - **Drag & drop** image files from Explorer into the editor.
-  - Click **🖼 Image** to choose one or more files.
-  - PNG, JPEG, GIF and WebP are accepted, max 25 MB each. Click an image in the editor and press Delete to remove it.
-- The first image of a post is used as its thumbnail on the front page.
-- **HTML** shows the HTML source if you want to fine-tune it. All HTML is cleaned when it is saved
-  (scripts are removed; YouTube and Vimeo iframes are allowed).
-- *More options:* custom URL slug and a custom summary (left empty, the summary is generated automatically).
-- The post list (**Maintenance → Posts**) has search, a status filter, and Publish/Unpublish and Delete buttons.
+To change the code, **fork** the repository on GitHub, clone your fork on the server instead of the original, and publish your changes there — `update.sh` then pulls from your fork. `.gitattributes` keeps Unix line endings, so the scripts work on Ubuntu even when edited on Windows.
 
-## 7. Importing from WordPress
-
-### 7.1 Export from WordPress
-
-1. WordPress admin → **Tools → Export → All content → Download Export File**. This gives you an `.xml` file.
-2. Images are **not** in that file. Either:
-   - get the `wp-content/uploads` folder as a **zip** (from your hosting file manager, FTP, or a backup plugin
-     such as UpdraftPlus, which makes a `…-uploads.zip`), **or**
-   - let the importer **download the images from the old site** while it is still online.
-     Do this **before** pointing the DNS name to the new server.
-
-### 7.2 Import from the web page (small and medium blogs)
-
-**Maintenance → Import**: choose the XML file and, optionally, the uploads zip, tick the options you want and
-click **Start import**. Uploads up to 200 MB are accepted (`NXB_MAX_UPLOAD_MB`).
-
-### 7.3 Import from the command line (large blogs)
-
-Copy the files to the server (from Windows, e.g. `scp export.xml uploads.zip ubuntu@blog.example.com:/tmp/`), then:
+**Private fork?** Give the server a read-only *deploy key*. Run these as the user that will own the code (yourself for a home-folder install, `sudo -i` for `/opt`); the `github-nxblogger` host alias keeps the key apart from other GitHub keys:
 
 ```bash
-sudo chmod 644 /tmp/export.xml /tmp/uploads.zip
-sudo nxblogger-manage import-wp /tmp/export.xml --uploads /tmp/uploads.zip
-# or download images from the old site instead of a zip:
-sudo nxblogger-manage import-wp /tmp/export.xml --download-images
+ssh-keygen -t ed25519 -f ~/.ssh/nxblogger_deploy -N ""
+printf 'Host github-nxblogger\n  HostName github.com\n  IdentityFile ~/.ssh/nxblogger_deploy\n  IdentitiesOnly yes\n' >> ~/.ssh/config
+chmod 600 ~/.ssh/config
+cat ~/.ssh/nxblogger_deploy.pub
+# GitHub → repo → Settings → Deploy keys → Add deploy key (write access off), paste the key
+git clone git@github-nxblogger:<your-github-user>/nxblogger.git ~/nxblogger
 ```
 
-Options: `--include-pages` (WordPress pages become posts), `--skip-drafts`, `--update-existing`
-(overwrite posts imported earlier). `--uploads` also accepts a folder that contains the uploads.
+---
 
-### 7.4 What the importer does
+## Backup, export and restore
 
-- Classic-editor text gets paragraphs and line breaks like WordPress shows them; block-editor content is cleaned.
-- `[caption]` becomes an image with a caption, `[gallery]` becomes an image grid, and YouTube links become embedded players.
-- Categories and tags become tags ("Uncategorized"/"Yleinen" is skipped). Publish dates, drafts and featured images are kept.
-- Image links to `…/wp-content/uploads/…` are rewritten to `/uploads/wp/…` when the file has been copied or downloaded.
-  Otherwise they keep pointing to the old site, and the report says how many links are left.
-- Old WordPress post URLs (`/2021/05/03/post-name/`, `/?p=123`) redirect to the new addresses.
-- It is safe to run again: posts that were already imported are skipped (or updated with *Update posts imported earlier*).
+The whole blog is the **database plus the uploads folder**.
 
-## 8. Admin password
-
-- Change it in **Maintenance → Settings → Change password** (minimum 8 characters).
-- Forgot it? Reset it on the server:
+- **Every night at 03:30** a copy of the database is saved to `/var/lib/nxblogger/backups/` (newest 30 kept); `update.sh` makes one more before every update.
+- **Full backup** — the database and all images in one `.tar.gz`, safe to make while the blog is running:
 
   ```bash
-  sudo nxblogger-manage set-password
+  sudo nxblogger-manage backup --keep 5        # nxblogger-full-YYYYMMDD-HHMMSS.tar.gz, five newest kept
+  sudo nxblogger-manage backup --db-only       # database only
   ```
 
-- After 5 failed logins from the same IP address, login is blocked for 15 minutes.
-
-## 9. Configuration
-
-Settings live in `/etc/nxblogger/nxblogger.env` (readable only by root and the service). After changing it, run
-`sudo bash /opt/nxblogger/update.sh --force` so that the nginx and systemd config are regenerated and the
-service is restarted.
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `NXB_HTTPS_PORT` | 8800 | public HTTPS port (nginx) |
-| `NXB_APP_PORT` | 8801 | internal gunicorn port |
-| `NXB_DOMAIN` | – | server name / certificate name |
-| `NXB_LE_EMAIL` | – | Let's Encrypt e-mail |
-| `NXB_ADMIN_USER` | admin | admin user name |
-| `NXB_BLOG_TITLE` | My Blog | default title (can be changed in Settings) |
-| `NXB_TIMEZONE` | Europe/Helsinki | time zone for post dates |
-| `NXB_MAX_UPLOAD_MB` | 200 | max request size (imports) |
-| `NXB_MAX_IMAGE_MB` | 25 | max size of one image |
-| `NXB_GUNICORN_WORKERS` | 2 | gunicorn worker processes |
-| `NXB_SECRET_KEY` | random | signs the login cookies – keep it secret |
-| `NXB_DATA_DIR` | /var/lib/nxblogger | database, uploads, backups |
-
-The blog title, subtitle, footer text and posts per page are changed in **Maintenance → Settings**.
-
-## 10. Backups and restore
-
-- A timer makes a **daily database backup** at 03:30 (`/var/lib/nxblogger/backups`, newest 30 kept).
-- **Full backup** (database and all images in one `.tar.gz`):
+- **Keep a copy off the server:** download the backups now and then (e.g. with WinSCP from `/var/lib/nxblogger/backups/`; with code in your home folder your own user can read them, otherwise copy them out with `sudo cp` first), or turn on automatic snapshots at your cloud provider (Lightsail: instance → *Snapshots*).
+- **Look inside:** the database is a normal SQLite file — open it with *DB Browser for SQLite*, or on the server:
 
   ```bash
-  sudo nxblogger-manage backup --keep 5
+  sqlite3 /var/lib/nxblogger/data/nxblogger.db "select published_at, status, title from posts order by published_at"
   ```
 
-- Copy the backups off the server now and then, e.g. from Windows:
-  `scp ubuntu@blog.example.com:/var/lib/nxblogger/backups/* .`. Backups need root to read; copy them
-  to `/tmp` first with `sudo cp`. You can also take an AWS EBS snapshot.
+  Tables: `posts` (title, slug, HTML content, summary, status, dates), `post_tags`, `settings` and `users` (only the password hash). Explore a copy rather than the live file.
 
-**Restore** (example):
+**Restore** a full backup (on the same server, or on a new one after running the installer):
 
 ```bash
 sudo systemctl stop nxblogger
+mkdir -p /tmp/restore
 sudo tar -xzf nxblogger-full-YYYYMMDD-HHMMSS.tar.gz -C /tmp/restore
 sudo cp /tmp/restore/nxblogger.db /var/lib/nxblogger/data/nxblogger.db
 sudo rm -f /var/lib/nxblogger/data/nxblogger.db-wal /var/lib/nxblogger/data/nxblogger.db-shm
-sudo rsync -a /tmp/restore/uploads/ /var/lib/nxblogger/uploads/
-sudo chown -R nxblogger:nxblogger /var/lib/nxblogger
-sudo systemctl start nxblogger
+sudo cp -a /tmp/restore/uploads/. /var/lib/nxblogger/uploads/
+sudo bash /opt/nxblogger/update.sh --force      # fixes file permissions and starts the blog
 ```
 
-(Create `/tmp/restore` first with `mkdir -p /tmp/restore`.)
+---
 
-## 11. Local development on Windows
+## Configuration
+
+Settings are given to the installer and kept in `/etc/nxblogger/nxblogger.env` (readable only by root and the service). After editing the file by hand, apply it with `sudo bash /opt/nxblogger/update.sh --force`. An example is in [deploy/nxblogger.env.example](deploy/nxblogger.env.example).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `NXB_DOMAIN` | – | server name and certificate name |
+| `NXB_HTTPS_PORT` | 8800 | public HTTPS port (nginx) |
+| `NXB_APP_PORT` | 8801 | internal gunicorn port (127.0.0.1) |
+| `NXB_LE_EMAIL` | – | optional Let's Encrypt e-mail |
+| `NXB_ADMIN_USER` | admin | admin user name |
+| `NXB_BLOG_TITLE` | My Blog | initial blog title |
+| `NXB_TIMEZONE` | Europe/Helsinki | time zone of the post dates |
+| `NXB_MAX_UPLOAD_MB` | 200 | largest upload (e.g. an import zip) |
+| `NXB_MAX_IMAGE_MB` | 25 | largest single image |
+| `NXB_GUNICORN_WORKERS` | 2 | gunicorn worker processes |
+| `NXB_SERVICE_USER` | automatic | user the service runs as (`nxblogger`, or the owner of a home-folder install) |
+| `NXB_DATA_DIR` | /var/lib/nxblogger | database, uploads, static copy and backups |
+| `NXB_SECRET_KEY` | random | signs the login cookies — keep it secret; changing it logs you out |
+
+The blog title, subtitle, footer text and posts per page are changed in **Maintenance → Settings**.
+
+---
+
+## Local development
+
+On Windows (PowerShell); on Linux / macOS use `python3 -m venv venv` and `source venv/bin/activate`:
 
 ```powershell
 cd C:\Coding\nxblogger
@@ -356,19 +357,143 @@ python manage.py set-password            # local admin password
 python manage.py run --port 8800 --debug
 ```
 
-Open http://127.0.0.1:8800/. Local data goes to `instance\` (ignored by git).
-Run the tests with `python -m pytest`.
+Open http://127.0.0.1:8800/. Local data goes to `instance\` (ignored by git). Run the tests with `python -m pytest`.
 
-## 12. Troubleshooting
+`manage.py` commands: `run`, `init-db`, `set-password`, `has-admin`, `import-wp`, `backup` — on the server the same through `sudo nxblogger-manage <command>`.
 
-| Problem | Check |
+---
+
+## Project Structure
+
+```
+nxblogger/
+├── install.sh                 installer for Ubuntu 24.04 (safe to run again)
+├── update.sh                  pull from GitHub, back up, migrate, refresh config, restart
+├── manage.py                  command line: run, init-db, set-password, has-admin, import-wp, backup
+├── wsgi.py                    gunicorn entry point (wsgi:app)
+├── requirements.txt           Python packages
+├── CHANGELOG.md               changes, one entry per day (DD-MM-YYYY)
+├── CITATION.cff               citation metadata (GitHub "Cite this repository")
+├── LICENSE                    GNU General Public License v3.0
+├── deploy/
+│   ├── common.sh              helpers shared by install.sh and update.sh
+│   ├── nxblogger.env.example  example of /etc/nxblogger/nxblogger.env
+│   ├── nginx/                 https.conf.tmpl (the site), http.conf.tmpl (port 80: ACME + redirect)
+│   └── systemd/               nxblogger.service, backup service + timer, update service + timer
+├── doc/
+│   ├── NXBlogger-Guide.pdf    installation, update, backup and user guide
+│   └── *.png                  screenshots used in this README
+├── nxblogger/                 the Flask application
+│   ├── __init__.py            create_app(): configuration, blueprints, CSRF, security headers, error pages
+│   ├── config.py              settings from the environment / nxblogger.env
+│   ├── db.py                  SQLite connection, schema and migrations, settings table
+│   ├── auth.py                admin user, scrypt password hash, login throttling, CSRF tokens
+│   ├── content.py             HTML sanitising (nh3), slugs, summaries, dates, tags
+│   ├── media.py               image uploads (file, paste, drag & drop, inline base64), validated with Pillow
+│   ├── public.py              front page, posts, tags, archive, search, RSS, health check, old WordPress links
+│   ├── admin.py               maintenance pages: login, posts, editor, upload API, settings, import
+│   ├── wpimport.py            WordPress WXR import: wpautop, shortcodes, block editor, images, URL rewriting
+│   ├── templates/             Jinja2 templates (blog pages, feed.xml, admin/*)
+│   └── static/                style.css, editor.js, post.js (lightbox), favicon.svg
+└── tests/                     pytest tests (conftest.py, test_app.py)
+```
+
+---
+
+## URL Endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/` | Front page: published posts, newest first, paginated (`?page=N`); `?q=word` searches titles and text |
+| GET | `/post/<slug>` | A single post (drafts only for the logged-in admin) |
+| GET | `/tag/<tag>` | Posts with a tag |
+| GET | `/archive` | All posts by year, with the tag list |
+| GET | `/feed.xml` | RSS 2.0 feed of the 20 newest posts |
+| GET | `/healthz` | Health check for monitoring: `{"status": "ok"}` |
+| GET | `/uploads/<path>` | Uploaded images (served by nginx in production) |
+| GET | `/static/<path>` | CSS, JavaScript and icon (served by nginx in production) |
+| GET | `/YYYY/MM/DD/<slug>/`, `/YYYY/MM/<slug>/`, `/?p=<id>` | Old WordPress addresses → 301 redirect to `/post/<slug>` |
+| GET, POST | `/admin/login` | Login page |
+| POST | `/admin/logout` | Log out |
+| GET | `/admin/` | Post list (`?q=`, `?status=draft\|published`, `?page=`) |
+| GET, POST | `/admin/post/new` | Editor for a new post |
+| GET, POST | `/admin/post/<id>/edit` | Editor for an existing post |
+| POST | `/admin/post/<id>/status` | Publish / unpublish |
+| POST | `/admin/post/<id>/delete` | Delete a post |
+| POST | `/admin/api/upload` | Image upload from the editor (multipart `file`, header `X-CSRF-Token`) → `{"url": …, "urls": […]}` |
+| GET, POST | `/admin/settings` | Blog settings and password change |
+| GET, POST | `/admin/import` | WordPress import |
+
+All `/admin/*` pages except the login require the admin login, and every POST requires the page's CSRF token.
+
+---
+
+## Troubleshooting
+
+| Problem | What to check |
 |---|---|
-| Service status | `systemctl status nxblogger` · `journalctl -u nxblogger -n 100` |
-| nginx | `sudo nginx -t` · `/var/log/nginx/nxblogger.error.log` |
-| Page does not open | Is port 8800 open in the AWS security group? `curl -k https://localhost:8800/healthz` on the server |
-| Certificate warning | Let's Encrypt not done yet – check DNS and port 80, then re-run `install.sh` |
-| "Upload is too large" | Raise `NXB_MAX_UPLOAD_MB` and run `update.sh --force` |
-| update.sh: local changes | `git -C <program folder> status`, then `git -C <program folder> checkout -- .` (with `sudo` for `/opt`) |
+| The page does not open | Is the HTTPS port open in the firewall? Does the name point to the server (`dig +short @1.1.1.1 blog.example.com`)? `systemctl status nxblogger` |
+| Works for others but not on my PC | Your DNS may still remember the old address — Windows: `ipconfig /flushdns`, then `nslookup blog.example.com`; or wait |
+| Certificate warning | Let's Encrypt has not succeeded yet — check DNS and port 80, then run the installer again |
+| "Bad request" when saving | The page was open very long or you logged out in another tab — copy your text, reload and save again |
+| "Upload is too large" | Raise `NXB_MAX_UPLOAD_MB` / `NXB_MAX_IMAGE_MB` and run `update.sh --force` |
+| Forgot the admin password | `sudo nxblogger-manage set-password` |
+| update.sh: local changes | `git -C <program folder> status`, then `git -C <program folder> checkout -- .` |
+| Error messages | `journalctl -u nxblogger -n 100` · `/var/log/nginx/nxblogger.error.log` · `sudo nginx -t` |
 | Timers | `systemctl list-timers 'nxblogger*'` |
 
-Health check endpoint: `/healthz` returns `{"status": "ok"}`.
+---
+
+## Acknowledgements
+
+- **[Flask](https://flask.palletsprojects.com/)** and **[Werkzeug](https://werkzeug.palletsprojects.com/)** (Pallets) — the web framework, password hashing and request handling
+- **[gunicorn](https://gunicorn.org/)** — the WSGI server behind nginx
+- **[nh3](https://github.com/messense/nh3)** (Python bindings to the Rust **ammonia** library) — HTML sanitising
+- **[Pillow](https://python-pillow.org/)** — image validation
+- **[defusedxml](https://github.com/tiran/defusedxml)** — safe parsing of WordPress export files
+- **[SQLite](https://www.sqlite.org/)** — the database
+- **[nginx](https://nginx.org/)** — HTTPS and static files
+- **[Let's Encrypt](https://letsencrypt.org/)** and **[Certbot](https://certbot.eff.org/)** (EFF) — free certificates and their renewal
+- **[WordPress](https://wordpress.org/)** — the importer follows WordPress's own `wpautop()` paragraph logic (GPLv2 or later) when converting classic-editor posts
+
+---
+
+## Changelog
+
+A detailed record of all changes, fixes and new features is maintained in [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+## Contributing
+
+This project is developed and maintained by **Otso Laakso / OH2GAX**. Feedback, bug reports and suggestions are welcome — please open a GitHub issue and describe what you did, what you expected and what happened (browser, the page's address, and the relevant lines of `journalctl -u nxblogger` if the server is involved).
+
+NXBlogger is deliberately kept small and simple: one author, posts with text and pictures, no plugins. Suggestions that keep it that way are the most likely to be taken in.
+
+---
+
+## License
+
+Copyright © 2026 Otso Laakso (OH2GAX)
+
+This project is licensed under the **GNU General Public License v3.0**. You are free to use, study, modify and distribute this software under the terms of the GPLv3. Any derivative work must also be distributed under the same license.
+
+See the [LICENSE](LICENSE) file for the full license text, or visit [https://www.gnu.org/licenses/gpl-3.0.html](https://www.gnu.org/licenses/gpl-3.0.html).
+
+The project uses several open-source libraries and programs (Flask, Werkzeug, gunicorn, nh3, Pillow, defusedxml, nginx, Certbot) which retain their own respective licenses — see the Acknowledgements section.
+
+### Credit and commercial use
+
+NXBlogger is free software: you may use it — also commercially — under the terms of the GPLv3. If you build on it, for example as the base of a product, a service or a hosted blog platform, a mention of the original project and its author is much appreciated, for example in the documentation, the "About" page or the credits:
+
+> Based on NXBlogger by Otso Laakso (OH2GAX) — https://github.com/oh2gax/nxblogger
+
+A short note to the author (a GitHub issue is fine) is also welcome — it is always nice to hear where the work is being used. GitHub's **Cite this repository** button (from [CITATION.cff](CITATION.cff)) gives a ready-made citation.
+
+When you distribute the software or a work based on it, the GPLv3 itself requires, in short (the [LICENSE](LICENSE) text is what counts):
+
+- keeping the copyright notice above and the license notices intact;
+- marking your changes, with a date;
+- releasing the whole work under the GPLv3 and giving its recipients the source code — so a closed-source (proprietary) product cannot include this code.
+
+If you are interested in other licensing terms, please contact the author via GitHub.
